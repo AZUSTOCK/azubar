@@ -18,6 +18,7 @@ jobs:
     uses: AZUSTOCK/azu-workflows/.github/workflows/reusable-pypi-publish.yml@main
     with:
       package_name: "azubar"
+      sync_version_from_logs: true
 
   publish:
     needs: build
