@@ -1,45 +1,27 @@
-name: Release & Publish
+name: Publish Python package
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "logs/**"
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish to PyPI (leave unchecked for build-only test)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  log-release:
-    if: github.event_name == 'push'
-    uses: AZUSTOCK/azu-workflows/.github/workflows/reusable-log-release.yml@main
-    with:
-      logs_dir: "logs"
-      tag_prefix: "v"
-
   build:
-    needs: [log-release]
-    if: |
-      always() && (
-        (github.event_name == 'push' && needs.log-release.outputs.created == 'true') ||
-        github.event_name == 'release' ||
-        github.event_name == 'workflow_dispatch'
-      )
     uses: AZUSTOCK/azu-workflows/.github/workflows/reusable-pypi-publish.yml@main
     with:
       package_name: "azubar"
-      exclude_dirs: "logs"
 
   publish:
-    needs: [log-release, build]
-    if: |
-      needs.build.result == 'success' && (
-        (github.event_name == 'push' && needs.log-release.outputs.created == 'true') ||
-        (github.event_name == 'release' && github.event.action == 'published')
-      )
+    needs: build
+    if: (github.event_name == 'release' && github.event.action == 'published') || (github.event_name == 'workflow_dispatch' && inputs.publish == true)
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -53,14 +35,3 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
-
-  notify:
-    needs: [log-release, publish]
-    if: needs.publish.result == 'success'
-    uses: AZUSTOCK/azu-workflows/.github/workflows/reusable-discord-release.yml@main
-    with:
-      pypi_package: "azubar"
-      tag: ${{ needs.log-release.outputs.tag || github.event.release.tag_name }}
-      send: true
-    secrets:
-      DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
